@@ -2599,6 +2599,12 @@ impl Window {
                         }
                         window.modifiers = window.platform_window.modifiers();
                         window.capslock = window.platform_window.capslock();
+                        if !active {
+                            // A modifier held across an application switch is not a standalone tap in this
+                            // window: without this, releasing Alt after Alt+Tab emits a lone `alt` keystroke
+                            // (upstream's ModifierKeyEmitter resets its key status on blur).
+                            window.pending_modifier.saw_other_input = true;
+                        }
                         window
                             .activation_observers
                             .clone()
