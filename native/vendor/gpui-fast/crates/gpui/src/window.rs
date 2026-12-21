@@ -7354,35 +7354,44 @@ impl Window {
         let mut keystroke: Option<Keystroke> = None;
 
         if let Some(event) = event.downcast_ref::<ModifiersChangedEvent>() {
-            if event.modifiers.number_of_modifiers() == 0
-                && self.pending_modifier.modifiers.number_of_modifiers() == 1
-                && !self.pending_modifier.saw_other_input
-            {
-                let key = match self.pending_modifier.modifiers {
-                    modifiers if modifiers.shift => Some("shift"),
-                    modifiers if modifiers.control => Some("control"),
-                    modifiers if modifiers.alt => Some("alt"),
-                    modifiers if modifiers.platform => Some("platform"),
-                    modifiers if modifiers.function => Some("function"),
-                    _ => None,
+            if event.is_snapshot {
+                // A focus snapshot reports modifiers already held on activation. Synchronize
+                // them without treating a single held modifier as a fresh standalone tap.
+                self.pending_modifier = ModifierState {
+                    modifiers: event.modifiers,
+                    saw_other_input: true,
                 };
-                if let Some(key) = key {
-                    keystroke = Some(Keystroke {
-                        key: key.to_string(),
-                        key_char: None,
-                        modifiers: Modifiers::default(),
-                    });
+            } else {
+                if event.modifiers.number_of_modifiers() == 0
+                    && self.pending_modifier.modifiers.number_of_modifiers() == 1
+                    && !self.pending_modifier.saw_other_input
+                {
+                    let key = match self.pending_modifier.modifiers {
+                        modifiers if modifiers.shift => Some("shift"),
+                        modifiers if modifiers.control => Some("control"),
+                        modifiers if modifiers.alt => Some("alt"),
+                        modifiers if modifiers.platform => Some("platform"),
+                        modifiers if modifiers.function => Some("function"),
+                        _ => None,
+                    };
+                    if let Some(key) = key {
+                        keystroke = Some(Keystroke {
+                            key: key.to_string(),
+                            key_char: None,
+                            modifiers: Modifiers::default(),
+                        });
+                    }
                 }
-            }
 
-            if self.pending_modifier.modifiers.number_of_modifiers() == 0
-                && event.modifiers.number_of_modifiers() == 1
-            {
-                self.pending_modifier.saw_other_input = false
-            } else if event.modifiers.number_of_modifiers() > 1 {
-                self.pending_modifier.saw_other_input = true
+                if self.pending_modifier.modifiers.number_of_modifiers() == 0
+                    && event.modifiers.number_of_modifiers() == 1
+                {
+                    self.pending_modifier.saw_other_input = false
+                } else if event.modifiers.number_of_modifiers() > 1 {
+                    self.pending_modifier.saw_other_input = true
+                }
+                self.pending_modifier.modifiers = event.modifiers;
             }
-            self.pending_modifier.modifiers = event.modifiers
         } else if let Some(key_down_event) = event.downcast_ref::<KeyDownEvent>() {
             self.pending_modifier.saw_other_input = true;
             keystroke = Some(key_down_event.keystroke.clone());

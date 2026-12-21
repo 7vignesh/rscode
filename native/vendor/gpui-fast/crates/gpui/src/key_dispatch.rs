@@ -1682,8 +1682,8 @@ mod tests {
         cx.update(|window, _| window.activate_window());
         cx.run_until_parked();
 
-        // X11 FocusIn resyncs the current neutral state before a fresh Alt tap.
-        cx.simulate_modifiers_change(Modifiers::none());
+        // X11 FocusIn resyncs the current neutral state as a snapshot before a fresh Alt tap.
+        cx.simulate_modifiers_snapshot(Modifiers::none());
         simulate_modifier_tap(cx, Modifiers::alt());
 
         assert_eq!(action_count.get(), 1);
@@ -1695,6 +1695,33 @@ mod tests {
                 context_stack: vec![terminal_context()],
             }]
         );
+    }
+
+    #[crate::test]
+    fn test_x11_focus_snapshot_with_held_alt_does_not_arm_standalone_tap(
+        cx: &mut TestAppContext,
+    ) {
+        let (cx, action_count, _) =
+            setup_pending_input_test(cx, [KeyBinding::new("alt", TestAction, Some("Terminal"))]);
+        let (observed_keystrokes, _observer) = capture_observed_keystrokes(cx);
+        cx.run_until_parked();
+
+        // Focus leaves while modifiers are neutral; Alt is pressed in another app and
+        // is still held when X11 reports the FocusIn snapshot.
+        cx.deactivate_window();
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        cx.simulate_modifiers_snapshot(Modifiers::alt());
+
+        // Releasing the held Alt in RSCode is not a fresh standalone Alt tap.
+        cx.simulate_modifiers_change(Modifiers::none());
+        assert!(observed_keystrokes.borrow().is_empty());
+        assert_eq!(action_count.get(), 0);
+
+        // A genuine fresh Alt tap still dispatches.
+        simulate_modifier_tap(cx, Modifiers::alt());
+        assert_eq!(action_count.get(), 1);
+        assert_eq!(observed_keystrokes.borrow().len(), 1);
     }
 
     #[crate::test]

@@ -3080,6 +3080,7 @@ fn report_modifiers_changed(
     Some(ModifiersChangedEvent {
         modifiers: current_modifiers,
         capslock: current_capslock,
+        is_snapshot: false,
     })
 }
 
@@ -3098,6 +3099,7 @@ fn focus_in_modifiers(
     ModifiersChangedEvent {
         modifiers: current_modifiers,
         capslock: current_capslock,
+        is_snapshot: true,
     }
 }
 
@@ -3183,6 +3185,7 @@ mod tests {
             &mut last_capslock,
         );
         assert_eq!(focus_in.modifiers, Modifiers::none());
+        assert!(focus_in.is_snapshot);
         assert_eq!(modifiers, Modifiers::none());
         assert_eq!(last_modifiers, Modifiers::none());
 
@@ -3199,6 +3202,7 @@ mod tests {
         )
         .expect("fresh Alt press after FocusIn is reported");
         assert!(fresh.modifiers.alt);
+        assert!(!fresh.is_snapshot);
     }
 
     #[test]
