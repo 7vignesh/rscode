@@ -1669,6 +1669,35 @@ mod tests {
     }
 
     #[crate::test]
+    fn test_x11_focus_resync_restores_first_standalone_alt_tap(cx: &mut TestAppContext) {
+        let (cx, action_count, _) =
+            setup_pending_input_test(cx, [KeyBinding::new("alt", TestAction, Some("Terminal"))]);
+        let (observed_keystrokes, _observer) = capture_observed_keystrokes(cx);
+        cx.run_until_parked();
+
+        // Alt is held when focus leaves; it is released while another window is
+        // focused, so GPUI receives no event for that release.
+        cx.simulate_modifiers_change(Modifiers::alt());
+        cx.deactivate_window();
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+
+        // X11 FocusIn resyncs the current neutral state before a fresh Alt tap.
+        cx.simulate_modifiers_change(Modifiers::none());
+        simulate_modifier_tap(cx, Modifiers::alt());
+
+        assert_eq!(action_count.get(), 1);
+        assert_eq!(
+            observed_keystrokes.borrow().as_slice(),
+            &[ObservedKeystroke {
+                keystroke: Keystroke::parse("alt").expect("valid modifier"),
+                action_name: Some(TestAction.name()),
+                context_stack: vec![terminal_context()],
+            }]
+        );
+    }
+
+    #[crate::test]
     fn test_standalone_modifiers_and_shortcuts_work_after_window_reactivation(
         cx: &mut TestAppContext,
     ) {
